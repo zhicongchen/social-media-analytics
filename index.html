@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NMC5342 Social Media Analytics, Fall 2025</title>
+<meta name="description" content="NMC5342 Introduction to Applied Social Media Analytics at NUS: six hands-on Saturdays collecting, mining and mapping social media data with Python, from Reddit and YouTube comments to sentiment, topics and networks.">
+<meta property="og:title" content="NMC5342 Introduction to Applied Social Media Analytics">
+<meta property="og:description" content="Six hands-on Saturdays: scrape, mine and map social media data with Python, and turn it into strategy.">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Quattrocento+Sans:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet">
+<script>
+// Mark JS as on and apply a saved theme before the page paints.
+document.documentElement.classList.add("js");
+try{const t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}
+</script>
+<style>
+/* VOICE occasion: a course landing page that has to win students over
+   IDEA the course drawn as the thing it teaches: a reply network with Louvain-style communities, one per Saturday
+   PICTURE a large seeded force-directed network in the hero; weeks light up in turn, chips pick one
+   COLOUR pure greyscale to match zhicongchen.github.io, light and dark themes; top bar, hero and assessment follow the theme, contact and footer stay dark; six greys (--w7..--w12) tell the weeks apart
+   TYPE Quattrocento Sans throughout (400 for display, 700 for labels), as on zhicongchen.github.io
+   LAYOUT laptop: title and facts left, network bleeding to the right edge; phone: title, network, facts, then stacked sections */
+:root{color-scheme:light dark;--w7:light-dark(#111111,#ffffff);--w8:light-dark(#3d3d3d,#d4d4d4);--w9:light-dark(#666666,#ababab);--w10:light-dark(#8a8a8a,#8c8c8c);--w11:light-dark(#adadad,#707070);--w12:light-dark(#cfcfcf,#575757);--sans:"Quattrocento Sans","Segoe UI",Helvetica,Arial,sans-serif;--bg:light-dark(#ffffff,#0e0e0e);--ink:light-dark(#111111,#ececec);--muted:light-dark(#666666,#9b9b9b);--rule:light-dark(rgba(0,0,0,.13),rgba(255,255,255,.14));--panel:light-dark(#f5f5f5,#1c1c1c);--navy:light-dark(#111111,#1e1e1e);--mag:var(--ink);--magfill:light-dark(#111111,#ececec);--onfill:light-dark(#ffffff,#111111);--surface:light-dark(#ffffff,#151515);--onnavy:#ffffff;--onnavy2:rgba(255,255,255,.68);--navyline:rgba(255,255,255,.22)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 var(--sans);overflow-x:clip;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:var(--sans);line-height:1.05;letter-spacing:-.025em;margin:0}
+h2{font-size:clamp(32px,4.25vw,52px);font-weight:400;line-height:1.02;max-width:22ch}
+h3{font-size:20px;font-weight:700;letter-spacing:-.01em}
+p{margin:0}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:.22em}
+img{max-width:100%}
+.band{padding-block:clamp(40px,6vw,88px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin-inline:auto}
+.navy{--hi:#fff;--hitext:#111;background:var(--navy);color:var(--onnavy)}
+/* .flip panels (top bar, hero, assessment) follow the page theme instead of staying dark */
+.flip{--navy:var(--bg);--onnavy:var(--ink);--onnavy2:var(--muted);--navyline:var(--rule);--hi:var(--ink);--hitext:var(--bg)}
+.lede{font-size:18px;color:var(--muted);max-width:62ch;margin-top:14px}
+.navy .lede{color:var(--onnavy2)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:46px;padding:10px 17px;border-radius:999px;font-size:.88rem;font-weight:700;text-decoration:none;border:1px solid currentColor;transition:transform .15s,background .15s,color .15s}
+.btn:hover{transform:translateY(-2px)}
+.btn:focus-visible,.chip:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.btn.solid{background:var(--magfill);border-color:var(--magfill);color:var(--onfill)}
+.btn.solid:hover{background:light-dark(#555555,#b5b5b5);border-color:light-dark(#555555,#b5b5b5)}
+.navy .btn{border-color:var(--navyline)}
+.navy .btn:hover{border-color:var(--hi);background:var(--hi);color:var(--hitext)}
+.navy .btn.solid{background:var(--hi);border-color:var(--hi);color:var(--hitext)}
+.navy .btn.solid:hover{background:color-mix(in srgb,var(--hi) 80%,transparent);border-color:transparent}
+/* nav */
+nav{display:flex;align-items:center;gap:24px;padding-block:16px;max-width:1240px;margin-inline:auto}
+nav .brand{font:700 1.4rem var(--sans);text-decoration:none;letter-spacing:-.02em}
+nav .links{display:flex;gap:22px;margin-left:auto;flex-wrap:wrap}
+/* theme switch: shows the icon of the theme you would switch to */
+.theme-toggle{display:grid;place-items:center;flex:none;width:34px;height:34px;padding:0;border:1px solid var(--navyline);border-radius:50%;background:transparent;color:var(--hi);cursor:pointer;transition:border-color .15s,background .15s,color .15s}
+.theme-toggle:hover{border-color:var(--hi);background:var(--hi);color:var(--hitext)}
+.theme-toggle:focus-visible{outline:2px solid var(--hi);outline-offset:3px}
+.theme-toggle svg{width:17px;height:17px}
+.theme-toggle .icon-sun{display:none}
+:root[data-theme=dark] .theme-toggle .icon-sun{display:block}
+:root[data-theme=dark] .theme-toggle .icon-moon{display:none}
+@media(prefers-color-scheme:dark){
+:root:not([data-theme=light]) .theme-toggle .icon-sun{display:block}
+:root:not([data-theme=light]) .theme-toggle .icon-moon{display:none}
+}
+nav .links a{text-decoration:none;color:var(--onnavy2);font-weight:700;letter-spacing:.015em}
+nav .links a:hover{color:var(--hi)}
+/* hero */
+.hero{padding-top:0}
+.hgrid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);grid-template-areas:"t f" "k f";column-gap:40px;max-width:1240px;margin-inline:auto;padding-top:clamp(24px,4vw,56px)}
+.htitle{grid-area:t}
+.hero{padding-top:0}
+.htitle h1{font-size:clamp(40px,4.8vw,68px);font-weight:400;letter-spacing:-.03em;line-height:1.02;max-width:13ch}
+.htitle .code{display:inline-block;font:700 .78rem var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--hi);border:1px solid var(--navyline);padding:5px 12px;border-radius:999px;margin-bottom:20px}
+.htitle p{font-size:18px;color:var(--onnavy2);margin-top:20px;max-width:46ch}
+.keys{grid-area:k;align-self:end}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 24px;margin:32px 0 28px;padding:20px 0 0;border-top:1px solid var(--navyline)}
+.facts dt{font-size:14px;color:var(--onnavy2)}
+.facts dd{margin:2px 0 0;font-weight:700;font-size:16px}
+.cta{display:flex;gap:12px;flex-wrap:wrap}
+.figwrap{grid-area:f;display:flex;flex-direction:column;margin-right:calc(-1*max(5vw,16px))}
+.fig{position:relative;min-height:340px;flex:1}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.chips{display:flex;flex-wrap:wrap;gap:8px;padding:12px max(5vw,16px) 0 0}
+.chip{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--navyline);background:transparent;color:var(--onnavy);font:700 14px var(--sans);cursor:pointer}
+.chip i{width:10px;height:10px;border-radius:50%;background:var(--c)}
+.chip[aria-pressed=true]{background:var(--hi);color:var(--hitext);border-color:var(--hi)}
+.chip:hover{border-color:var(--hi)}
+.chip i{box-shadow:0 0 0 1px var(--navyline)}
+.chip[aria-pressed=true] i{box-shadow:0 0 0 1px var(--hitext)}
+.figcap{font-size:14px;color:var(--onnavy2);margin-top:10px;padding-right:max(5vw,16px)}
+.fig .tx{fill:var(--onnavy)}
+.fig .tx2{fill:var(--onnavy2)}
+svg text{font-family:var(--sans);paint-order:stroke;stroke:var(--navy);stroke-width:4px;stroke-linejoin:round}
+.n,.e,.lab{transition:opacity .35s}
+.dim{opacity:.16}
+.lab{opacity:0;pointer-events:none}
+.lab.show{opacity:1}
+/* outcomes route */
+.route{list-style:none;margin:44px 0 0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:28px;position:relative}
+.route::before{content:"";position:absolute;left:0;right:0;top:11px;height:3px;background:var(--ink);border-radius:2px}
+.route>li{position:relative;padding-top:42px}
+.route .stop{position:absolute;top:0;left:0;width:25px;height:25px;border-radius:50%;background:var(--bg);border:4px solid var(--ink)}
+.route>li:last-child .stop{background:var(--magfill);border-color:var(--magfill)}
+.route h3{font-size:28px;font-weight:400;letter-spacing:-.02em}
+.route p{margin-top:8px;color:var(--muted)}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 0;padding:0;list-style:none}
+.tags li{padding:3px 10px;border-radius:999px;border:1px solid var(--rule);background:var(--panel);font-size:13px;font-weight:700}
+/* schedule */
+.n0{display:flex;align-items:center;gap:10px;font:400 42px var(--sans);letter-spacing:-.03em;line-height:1}
+.n0 i,.wn i{width:12px;height:12px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1px var(--ink);flex:none}
+/* week explorer */
+.wtabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-top:40px}
+.wtab{display:grid;gap:4px;padding:14px 16px;text-align:left;border:1px solid var(--rule);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;cursor:pointer;transition:border-color .15s,background .15s,color .15s}
+.wtab:hover{border-color:var(--ink)}
+.wtab:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.wn{display:flex;align-items:center;gap:8px;font-size:22px;letter-spacing:-.02em;line-height:1.1}
+.ws{font-size:14px;font-weight:700;color:var(--muted)}
+.wtab[aria-selected=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.wtab[aria-selected=true] .ws{color:var(--bg);opacity:.7}
+.wtab[aria-selected=true] .wn i{box-shadow:0 0 0 1px var(--bg)}
+.wpanel{margin-top:16px;padding:clamp(22px,3.5vw,44px);background:var(--surface);border:1px solid var(--rule);border-radius:14px;scroll-margin-top:90px}
+.wpanel:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.js .wpanel[hidden]{display:none}
+html:not(.js) .wtabs{display:none}
+.wph{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 20px;padding-bottom:24px;border-bottom:3px solid var(--ink)}
+.wph h3{font-size:clamp(22px,2.4vw,30px);font-weight:400;letter-spacing:-.02em}
+.wpgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:clamp(28px,5vw,64px);margin-top:28px}
+.dayplan h4,.rdbox h4{display:flex;align-items:center;gap:10px;margin:0 0 6px;font-size:.76rem;font-weight:700;letter-spacing:.11em;text-transform:uppercase;color:var(--muted)}
+.rdbox h4 span{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:var(--panel);color:var(--ink);letter-spacing:0}
+.slots{list-style:none;margin:0;padding:0}
+.slots li{display:grid;grid-template-columns:76px minmax(0,1fr);gap:16px;padding:16px 0;border-bottom:1px solid var(--rule)}
+.slots li:last-child{border-bottom:0}
+.slots time{font-size:24px;letter-spacing:-.02em;line-height:1.1}
+.slots strong{display:block;font-weight:700}
+.slots p{margin-top:2px;color:var(--muted);font-size:15px}
+.rg{margin-top:18px}
+.rg h5{margin:0 0 4px;font-size:14px;font-weight:700}
+.note{font-size:14px;color:var(--muted);margin-top:18px}
+/* section scaffolding */
+.kicker{display:block;margin-bottom:16px;color:var(--muted);font:700 .76rem var(--sans);letter-spacing:.11em;text-transform:uppercase}
+.navy .kicker{color:var(--onnavy2)}
+main>.band:not(.navy):not(.sunk)+.band:not(.navy):not(.sunk){border-top:1px solid var(--rule)}
+.sunk{background:var(--panel)}
+.shead{display:grid;grid-template-columns:minmax(170px,.32fr) minmax(0,1fr);gap:clamp(24px,6vw,90px);align-items:start}
+.shead .kicker{margin-top:14px}
+.shead .lede{max-width:60ch}
+.shead+*{margin-top:clamp(36px,5vw,56px)}
+.route{margin-top:0}
+/* sticky top bar */
+.topbar{position:sticky;top:0;z-index:50;padding-inline:max(5vw,16px);background:color-mix(in srgb,var(--navy) 88%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom:1px solid var(--navyline)}
+.topbar nav{padding-block:14px}
+.hero.flip{border-bottom:1px solid var(--rule)}
+#assessment.flip{border-bottom:1px solid var(--rule)}
+html{scroll-padding-top:76px}
+/* readings */
+.rl{list-style:none;margin:0;padding:0;display:grid;gap:0}
+.rl li{display:grid;gap:3px;padding:10px 0;border-top:1px solid var(--rule)}
+.rl .t{font-weight:700;line-height:1.35}
+.rl a.t{text-decoration-color:var(--rule)}
+.rl a.t:hover{text-decoration-color:currentColor}
+.rl a.t::after{content:"\00a0\2197";font-weight:400;color:var(--muted)}
+.rl .m{font-size:14px;color:var(--muted)}
+.rl .m b{color:var(--ink)}
+.rl .opt .t{font-weight:400}
+.tag{display:inline-block;margin-right:8px;padding:0 8px;border:1px solid var(--rule);border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.08em;line-height:1.7;text-transform:uppercase;color:var(--ink);vertical-align:1px}
+.books{margin-top:56px;padding-top:28px;border-top:1px solid var(--rule)}
+.books h3{font-size:28px;font-weight:400;letter-spacing:-.02em}
+.books ul{list-style:none;margin:20px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px}
+.books em{display:block;font-style:normal;font-weight:700;line-height:1.35}
+.books span{display:block;margin-top:4px;font-size:14px;color:var(--muted)}
+.books .links{display:flex;flex-wrap:wrap;gap:4px 14px}
+.books a{color:var(--ink);font-weight:700}
+.books a:hover{color:var(--muted)}
+/* assessment */
+.bar{display:flex;height:64px;margin-top:44px;border-radius:10px;overflow:hidden;gap:3px}
+.seg{display:flex;gap:2px}
+.seg span{display:block;height:100%}
+.alist{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px;margin-top:28px}
+.alist div{border-top:3px solid var(--c);padding-top:14px}
+.alist .pct{font:400 clamp(44px,5vw,64px) var(--sans);letter-spacing:-.03em;line-height:1}
+.alist h3{margin-top:8px;color:var(--onnavy)}
+.alist p{color:var(--onnavy2);margin-top:6px;font-size:15px}
+/* fit + reading */
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,5vw,72px)}
+.ticks{list-style:none;margin:20px 0 0;padding:0;display:grid;gap:14px}
+.ticks li{display:grid;grid-template-columns:28px 1fr;gap:10px;align-items:start}
+.ticks li::before{content:"";width:18px;height:18px;margin-top:3px;border-radius:50%;background:var(--magfill);box-shadow:inset 0 0 0 5px var(--bg)}
+.load{display:flex;gap:3px;height:14px;margin-top:22px;border-radius:999px;overflow:hidden}
+.load span{background:var(--ink)}
+.load span+span{background:var(--muted)}
+.loadl{margin:20px 0 0;display:grid;gap:16px}
+.loadl div{display:grid;grid-template-columns:64px 1fr;gap:12px;align-items:baseline}
+.loadl dt{font:400 30px var(--sans);letter-spacing:-.02em}
+.loadl dd{margin:0;color:var(--muted)}
+.loadl a{color:var(--ink);font-weight:700}
+.panelbox{background:var(--panel);border:1px solid var(--rule);border-radius:14px;padding:clamp(20px,3vw,32px)}
+.panelbox h3{font-size:28px;font-weight:400;letter-spacing:-.02em}
+/* student feedback */
+.quotes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.quote{margin:0;padding:clamp(20px,2.4vw,28px);background:var(--surface);border:1px solid var(--rule);border-radius:14px}
+.quote figcaption{color:var(--muted);font-size:.76rem;font-weight:700;letter-spacing:.11em;text-transform:uppercase}
+.quote blockquote{margin:12px 0 0;font-size:19px;line-height:1.45}
+.changes{margin-top:clamp(36px,5vw,56px);padding-top:28px;border-top:3px solid var(--ink)}
+.changes h3{font-size:28px;font-weight:400;letter-spacing:-.02em}
+.changes>p{margin-top:8px;color:var(--muted)}
+.changes dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;margin:24px 0 0}
+.changes dt{font-weight:700}
+.changes dd{margin:4px 0 0;color:var(--muted)}
+#feedback .note{margin-top:32px;max-width:80ch}
+/* contact */
+.contact{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:40px;align-items:end}
+.contact h2{max-width:16ch}
+.contact .who{font-size:18px}
+.contact .who b{display:block;font:400 30px var(--sans);letter-spacing:-.02em}
+.contact .cta{margin-top:20px}
+.contact .who b{color:#fff}
+.contact .who{color:var(--onnavy2)}
+footer{font-size:14px;color:var(--onnavy2);border-top:1px solid var(--navyline)}
+footer .wrap{display:flex;flex-wrap:wrap;gap:8px 32px;justify-content:space-between}
+@media(max-width:1000px){
+.route{grid-template-columns:minmax(0,1fr);gap:0;padding-left:44px}
+.route::before{left:11px;right:auto;top:0;bottom:0;width:3px;height:auto}
+.route>li{padding:0 0 28px}
+.route .stop{left:-44px}
+.alist{grid-template-columns:repeat(2,minmax(0,1fr))}
+.wtabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+.wpgrid{grid-template-columns:minmax(0,1fr)}
+.books ul{grid-template-columns:repeat(2,minmax(0,1fr))}
+.quotes{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:820px){
+.hgrid{grid-template-columns:minmax(0,1fr);grid-template-areas:"t" "f" "k"}
+.figwrap{margin-right:0;margin-top:24px}
+.chips,.figcap{padding-right:0}
+.fig{min-height:380px}
+.two,.contact,.shead,.changes dl{grid-template-columns:minmax(0,1fr)}
+.shead{gap:0}
+.shead .kicker{margin-top:0}
+}
+@media(max-width:600px){
+nav{flex-wrap:wrap;gap:6px 18px}
+.theme-toggle{margin-left:auto}
+nav .links{order:3}
+nav .links{margin-left:0;width:100%;flex-wrap:nowrap;overflow-x:auto;gap:18px;font-size:14px;scrollbar-width:none}
+nav .links a{white-space:nowrap;flex:none}
+.wtabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+.slots li{grid-template-columns:62px minmax(0,1fr);gap:12px}
+.slots time{font-size:20px}
+html{scroll-padding-top:100px}
+.books ul,.quotes{grid-template-columns:minmax(0,1fr)}
+.facts{grid-template-columns:minmax(0,1fr)}
+.fig{min-height:420px}
+.bar{height:48px}
+}
+</style>
+</head>
+<body>
+
+<div class="topbar navy flip">
+  <nav aria-label="Main">
+    <a class="brand" href="#top">NMC5342</a>
+    <div class="links">
+      <a href="#outcomes">What you'll learn</a>
+      <a href="#schedule">Schedule and readings</a>
+      <a href="#assessment">Assessment</a>
+      <a href="#feedback">Feedback</a>
+      <a href="#contact">Contact</a>
+    </div>
+    <button class="theme-toggle" type="button" aria-label="Switch to dark theme">
+      <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/></svg>
+      <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
+    </button>
+  </nav>
+</div>
+
+<header class="navy flip band hero" id="top">
+
+  <div class="hgrid">
+    <div class="htitle">
+      <span class="code">NMC5342 at NUS · Fall 2025</span>
+      <h1>Introduction to Applied Social Media Analytics</h1>
+      <p>Collect real conversations from Reddit and YouTube, mine them for sentiment, topics and networks with Python, and turn what you find into a strategy you can defend.</p>
+    </div>
+
+    <div class="figwrap">
+      <div class="fig" id="net" role="img" aria-label="A network diagram of the course: six shaded communities, one per Saturday, each linking a week to its tools, methods and brand case studies, with Python linking them all."></div>
+      <div class="chips" id="chips"></div>
+      <p class="figcap">The course drawn as a social network. Each shade is one Saturday; hover a dot to name it.</p>
+    </div>
+
+    <div class="keys">
+      <dl class="facts">
+        <div><dt>Format</dt><dd>6 Saturdays, 9am to 4pm</dd></div>
+        <div><dt>When</dt><dd>Weeks 7 to 12, block mode</dd></div>
+        <div><dt>Where</dt><dd>Stephen Riady Centre, UTown</dd></div>
+        <div><dt>Assessment</dt><dd>100% continuous, team project</dd></div>
+      </dl>
+      <div class="cta">
+        <a class="btn solid" href="#schedule">See the six Saturdays</a>
+        <a class="btn" href="#contact">Ask the instructor</a>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+<section class="band" id="outcomes">
+  <div class="wrap">
+    <div class="shead"><span class="kicker">What you'll learn</span><div>
+      <h2>From raw posts to a defensible strategy</h2>
+      <p class="lede">The course is hands-on and project-driven. It pairs computational tools with social science theory, for decisions in journalism, marketing, public opinion research and academic work.</p>
+    </div></div>
+    <ol class="route">
+      <li><span class="stop"></span><h3>Frame</h3><p>Understand the key concepts and theoretical frameworks of social media analytics.</p>
+        <ul class="tags"><li>Audiences</li><li>Engagement</li><li>Social listening</li><li>Metrics</li></ul></li>
+      <li><span class="stop"></span><h3>Collect</h3><p>Use APIs and scraping tools to gather platform data into clean, structured files.</p>
+        <ul class="tags"><li>requests</li><li>BeautifulSoup</li><li>Selenium</li><li>PRAW</li><li>YouTube API</li></ul></li>
+      <li><span class="stop"></span><h3>Analyse</h3><p>Apply text mining, sentiment analysis and network analysis to what you collected.</p>
+        <ul class="tags"><li>tf-idf</li><li>TextBlob</li><li>Gensim LDA</li><li>networkx</li><li>Gephi</li></ul></li>
+      <li><span class="stop"></span><h3>Weigh</h3><p>Critically evaluate the ethical and social implications of using social media data.</p>
+        <ul class="tags"><li>Privacy</li><li>Platform limits</li><li>Cambridge Analytica</li></ul></li>
+      <li><span class="stop"></span><h3>Present</h3><p>Design and present a team project that answers a real communication question.</p>
+        <ul class="tags"><li>GitHub Pages</li><li>Final report</li><li>Presentation</li></ul></li>
+    </ol>
+  </div>
+</section>
+
+<section class="band sunk" id="schedule">
+  <div class="wrap">
+    <div class="shead"><span class="kicker">Schedule and readings</span><div>
+      <h2>Six Saturdays, one project</h2>
+      <p class="lede">Every Saturday has the same rhythm: theory and a real brand in the morning, code and team work in the afternoon. Pick a week to see the day and what to read before it.</p>
+    </div></div>
+    <div class="wtabs" role="tablist" aria-label="Weeks">
+      <button class="wtab" type="button" role="tab" id="tab-7" aria-controls="readings-7" aria-selected="true" tabindex="0" style="--c:var(--w7)"><span class="wn"><i></i>Week 7</span><span class="ws">Python</span></button>
+      <button class="wtab" type="button" role="tab" id="tab-8" aria-controls="readings-8" aria-selected="false" tabindex="-1" style="--c:var(--w8)"><span class="wn"><i></i>Week 8</span><span class="ws">Collect</span></button>
+      <button class="wtab" type="button" role="tab" id="tab-9" aria-controls="readings-9" aria-selected="false" tabindex="-1" style="--c:var(--w9)"><span class="wn"><i></i>Week 9</span><span class="ws">Text mining</span></button>
+      <button class="wtab" type="button" role="tab" id="tab-10" aria-controls="readings-10" aria-selected="false" tabindex="-1" style="--c:var(--w10)"><span class="wn"><i></i>Week 10</span><span class="ws">Listening</span></button>
+      <button class="wtab" type="button" role="tab" id="tab-11" aria-controls="readings-11" aria-selected="false" tabindex="-1" style="--c:var(--w11)"><span class="wn"><i></i>Week 11</span><span class="ws">Networks</span></button>
+      <button class="wtab" type="button" role="tab" id="tab-12" aria-controls="readings-12" aria-selected="false" tabindex="-1" style="--c:var(--w12)"><span class="wn"><i></i>Week 12</span><span class="ws">Strategy</span></button>
+    </div>
+    <section class="wpanel" role="tabpanel" id="readings-7" aria-labelledby="tab-7" tabindex="0" style="--c:var(--w7)">
+      <header class="wph"><div class="n0"><i></i>Week 7</div><h3>Social media analytics with Python</h3></header>
+      <div class="wpgrid">
+        <div class="dayplan"><h4>The day</h4>
+          <ol class="slots">
+            <li><time>09:00</time><div><strong>Lecture</strong><p>What social media analytics is, and how to get a sharper picture of social media's influence.</p></div></li>
+            <li><time>10:15</time><div><strong>Python fundamentals</strong><p>Variables, strings, lists and dictionaries; loops, conditionals and functions.</p></div></li>
+            <li><time>13:00</time><div><strong>Workshop</strong><p>Your first script in Colab: parse a tweet-like string into user, hashtag and timestamp.</p></div></li>
+            <li><time>14:15</time><div><strong>Project lab</strong><p>Deploy a personal GitHub Pages site to document your analytics work.</p></div></li>
+          </ol>
+        </div>
+        <div class="rdbox"><h4>Read before Saturday <span>4</span></h4>
+            <div class="rg"><h5>Before the lecture</h5><ul class="rl"><li><a class="t" href="https://www.mckinsey.com/capabilities/growth-marketing-and-sales/our-insights/getting-a-sharper-picture-of-social-medias-influence">Getting a sharper picture of social media&#x27;s influence</a><span class="m">McKinsey Quarterly, 2015</span></li><li><span class="t">The social media environment</span><span class="m">Tuten &amp; Solomon, ch. 1</span></li><li><span class="t">Understanding the digital media landscape</span><span class="m">Hemann &amp; Burbary, ch. 1</span></li><li class=opt><span class="t">Brand communities based in social media: How unique are they? Evidence from two exemplary brand communities</span><span class="m"><span class="tag">Optional</span>Habibi, Laroche &amp; Richard (2014). <i>International Journal of Information Management</i>, 34(2), 123–132</span></li></ul></div>
+        </div>
+      </div>
+    </section>
+    <section class="wpanel" role="tabpanel" id="readings-8" aria-labelledby="tab-8" tabindex="0" style="--c:var(--w8)">
+      <header class="wph"><div class="n0"><i></i>Week 8</div><h3>Users and data collection</h3></header>
+      <div class="wpgrid">
+        <div class="dayplan"><h4>The day</h4>
+          <ol class="slots">
+            <li><time>09:00</time><div><strong>Lecture</strong><p>Users, the who of social media: audience and engagement analysis, and how to find influencers.</p></div></li>
+            <li><time>10:15</time><div><strong>Case studies</strong><p><span class="case">Starbucks</span> and <span class="case">Coca-Cola</span>, including #ShareACoke.</p></div></li>
+            <li><time>13:00</time><div><strong>Workshop</strong><p>Static scraping with requests and BeautifulSoup, dynamic pages with Selenium, the Reddit API with PRAW, and the YouTube API.</p></div></li>
+            <li><time>14:15</time><div><strong>Project lab</strong><p>Collect 100+ comments from a public YouTube video into structured JSON, and handle pagination and rate limits.</p></div></li>
+          </ol>
+        </div>
+        <div class="rdbox"><h4>Read before Saturday <span>6</span></h4>
+            <div class="rg"><h5>Before the lecture</h5><ul class="rl"><li><span class="t">Social consumers</span><span class="m">Tuten &amp; Solomon, ch. 2</span></li><li><span class="t">Audience analysis; Engagement analysis</span><span class="m">Hemann &amp; Burbary, ch. 6 and 8</span></li><li><a class="t" href="https://brand24.com/blog/how-to-find-influencers/">How to find influencers</a><span class="m">Brand24</span></li></ul></div>
+            <div class="rg"><h5>Case studies</h5><ul class="rl"><li><a class="t" href="https://keyhole.co/blog/starbucks-social-media-strategy/">Starbucks&#x27; social media strategy</a><span class="m"><b>Starbucks</b> · Keyhole</span></li><li><a class="t" href="https://keeganedwards.com/understanding-the-target-market-of-coke-strategies-and-insights/">Understanding the target market of Coke</a><span class="m"><b>Coca-Cola</b> · Keegan Edwards</span></li><li><a class="t" href="https://medium.com/@uixyash/coca-colas-shareacoke-social-media-marketing-campaign-analysis-caaf71e1378e">#ShareACoke social media campaign analysis</a><span class="m"><b>Coca-Cola</b> · Medium</span></li></ul></div>
+        </div>
+      </div>
+    </section>
+    <section class="wpanel" role="tabpanel" id="readings-9" aria-labelledby="tab-9" tabindex="0" style="--c:var(--w9)">
+      <header class="wph"><div class="n0"><i></i>Week 9</div><h3>Content analysis and text mining</h3></header>
+      <div class="wpgrid">
+        <div class="dayplan"><h4>The day</h4>
+          <ol class="slots">
+            <li><time>09:00</time><div><strong>Lecture</strong><p>Content, the what of social media: message frames in hashtag activism during #MeToo.</p></div></li>
+            <li><time>10:15</time><div><strong>Case studies</strong><p><span class="case">Wendy's</span> and <span class="case">Uber</span>.</p></div></li>
+            <li><time>13:00</time><div><strong>Workshop</strong><p>Tokenisation, normalisation, stemming and lemmatisation, stopwords, n-grams.</p></div></li>
+            <li><time>14:15</time><div><strong>Project lab</strong><p>Structure your text data, count words and bigrams, and rank keywords with tf-idf.</p></div></li>
+          </ol>
+        </div>
+        <div class="rdbox"><h4>Read before Saturday <span>6</span></h4>
+            <div class="rg"><h5>Before the lecture</h5><ul class="rl"><li><span class="t">Content analysis</span><span class="m">Hemann &amp; Burbary, ch. 7</span></li><li><span class="t">Hashtag activism and message frames among social movement organizations: Semantic network analysis and thematic analysis of Twitter during the #MeToo movement</span><span class="m">Xiong, Cho &amp; Boatwright (2019). <i>Public Relations Review</i>, 45(1), 10–23</span></li><li class=opt><span class="t">Why sentiment analysis could be your best kept marketing secret</span><span class="m"><span class="tag">Optional</span>Wertz, <i>Forbes</i>, 2018</span></li></ul></div>
+            <div class="rg"><h5>Case studies</h5><ul class="rl"><li><a class="t" href="https://keyhole.co/blog/wendys-social-media-strategy/">Wendy&#x27;s social media strategy</a><span class="m"><b>Wendy's</b> · Keyhole</span></li><li><a class="t" href="https://www.rivaliq.com/blog/wendys-social-media-strategy/">Wendy&#x27;s social media strategy</a><span class="m"><b>Wendy's</b> · Rival IQ</span></li><li><a class="t" href="https://brand24.com/case-study/uber-technologies/">Uber Technologies case study</a><span class="m"><b>Uber</b> · Brand24</span></li></ul></div>
+        </div>
+      </div>
+    </section>
+    <section class="wpanel" role="tabpanel" id="readings-10" aria-labelledby="tab-10" tabindex="0" style="--c:var(--w10)">
+      <header class="wph"><div class="n0"><i></i>Week 10</div><h3>Social listening, sentiment and topics</h3></header>
+      <div class="wpgrid">
+        <div class="dayplan"><h4>The day</h4>
+          <ol class="slots">
+            <li><time>09:00</time><div><strong>Lecture</strong><p>Social listening and monitoring, and the metrics that matter.</p></div></li>
+            <li><time>10:15</time><div><strong>Case studies</strong><p><span class="case">Netflix</span> and <span class="case">Twitter</span>.</p></div></li>
+            <li><time>13:00</time><div><strong>Workshop</strong><p>Rule-based sentiment with TextBlob compared with machine learning methods; topic modelling with LDA.</p></div></li>
+            <li><time>14:15</time><div><strong>Project lab</strong><p>Trace emotional trends in your data and extract five key topics with Gensim LDA.</p></div></li>
+          </ol>
+        </div>
+        <div class="rdbox"><h4>Read before Saturday <span>6</span></h4>
+            <div class="rg"><h5>Before the lecture</h5><ul class="rl"><li><span class="t">Social media analytics; Social media metrics</span><span class="m">Tuten &amp; Solomon, ch. 10 and 11</span></li><li><a class="t" href="https://www.meltwater.com/en/blog/social-media-listening-guide">The ultimate social listening guide</a><span class="m">Meltwater</span></li><li><a class="t" href="https://blog.hootsuite.com/social-listening-business/">What is social listening and why it matters</a><span class="m">Hootsuite</span></li></ul></div>
+            <div class="rg"><h5>Case studies</h5><ul class="rl"><li><a class="t" href="https://keyhole.co/blog/netflixs-social-media-strategy/#4-Social-listening">Netflix&#x27;s social media strategy: social listening</a><span class="m"><b>Netflix</b> · Keyhole</span></li><li><a class="t" href="https://brand24.com/blog/how-netflix-is-winning-social-media-case-study/">How Netflix is winning social media</a><span class="m"><b>Netflix</b> · Brand24</span></li><li><a class="t" href="https://businesschronicler.com/competitors/twitter-competitors-analysis/">Twitter competitors analysis</a><span class="m"><b>Twitter</b> · Business Chronicler</span></li></ul></div>
+        </div>
+      </div>
+    </section>
+    <section class="wpanel" role="tabpanel" id="readings-11" aria-labelledby="tab-11" tabindex="0" style="--c:var(--w11)">
+      <header class="wph"><div class="n0"><i></i>Week 11</div><h3>Competitive and network analysis</h3></header>
+      <div class="wpgrid">
+        <div class="dayplan"><h4>The day</h4>
+          <ol class="slots">
+            <li><time>09:00</time><div><strong>Lecture</strong><p>Competitive intelligence on social media, and SWOT analysis.</p></div></li>
+            <li><time>10:15</time><div><strong>Case studies</strong><p><span class="case">Mercedes-Benz</span> and <span class="case">Nike</span>.</p></div></li>
+            <li><time>13:00</time><div><strong>Workshop</strong><p>Social graphs, reply and retweet networks, centrality, and community detection with the Louvain method.</p></div></li>
+            <li><time>14:15</time><div><strong>Project lab</strong><p>Build and visualise interaction graphs in networkx and Gephi; map hashtag co-occurrence over time.</p></div></li>
+          </ol>
+        </div>
+        <div class="rdbox"><h4>Read before Saturday <span>8</span></h4>
+            <div class="rg"><h5>Before the lecture</h5><ul class="rl"><li><a class="t" href="https://www.meltwater.com/en/blog/competitive-intelligence">Competitive intelligence</a><span class="m">Meltwater</span></li><li><a class="t" href="https://blog.hootsuite.com/competitive-analysis-on-social-media/">How to do a competitive analysis on social media</a><span class="m">Hootsuite</span></li><li><a class="t" href="https://www.investopedia.com/terms/s/swot.asp">SWOT analysis</a><span class="m">Investopedia</span></li></ul></div>
+            <div class="rg"><h5>Case studies</h5><ul class="rl"><li><a class="t" href="https://brand24.com/blog/how-mercedes-benz-uses-social-media-case-study/">How Mercedes-Benz uses social media</a><span class="m"><b>Mercedes-Benz</b> · Brand24</span></li><li><a class="t" href="https://brand24.com/blog/nike-social-media-strategy/">Nike&#x27;s social media strategy</a><span class="m"><b>Nike</b> · Brand24</span></li><li><a class="t" href="https://rpubs.com/PEzquerra/660207">Nike social media analysis</a><span class="m"><b>Nike</b> · RPubs</span></li></ul></div>
+            <div class="rg"><h5>For the workshop</h5><ul class="rl"><li><span class="t">Network structure and group influence in social media</span><span class="m">Tuten &amp; Solomon, ch. 3</span></li><li><span class="t">How social networks create competitive advantage</span><span class="m">IESE Insight</span></li></ul></div>
+        </div>
+      </div>
+    </section>
+    <section class="wpanel" role="tabpanel" id="readings-12" aria-labelledby="tab-12" tabindex="0" style="--c:var(--w12)">
+      <header class="wph"><div class="n0"><i></i>Week 12</div><h3>Strategy, ethics and final presentations</h3></header>
+      <div class="wpgrid">
+        <div class="dayplan"><h4>The day</h4>
+          <ol class="slots">
+            <li><time>09:00</time><div><strong>Lecture</strong><p>Data-informed marketing strategy and research plans; privacy and ethics after Cambridge Analytica.</p></div></li>
+            <li><time>10:15</time><div><strong>Case study</strong><p><span class="case">The Cambridge Analytica scandal</span>.</p></div></li>
+            <li><time>13:00</time><div><strong>Final presentations</strong><p>Every team presents its project to the class.</p></div></li>
+            <li><time>14:15</time><div><strong>Reflection</strong><p>Reflective discussion, peer evaluation and feedback.</p></div></li>
+          </ol>
+        </div>
+        <div class="rdbox"><h4>Read before Saturday <span>5</span></h4>
+            <div class="rg"><h5>Before the lecture</h5><ul class="rl"><li><span class="t">Social media marketing strategy; Tactical planning</span><span class="m">Tuten &amp; Solomon, ch. 4 and 5</span></li><li><span class="t">Formulating your research plan</span><span class="m">Hemann &amp; Burbary, ch. 15</span></li><li><a class="t" href="https://medium.com/ama-marketing-news/the-murky-ethics-of-data-gathering-in-a-post-cambridge-analytica-world-33848084bc4a">The murky ethics of data gathering in a post-Cambridge Analytica world</a><span class="m">AMA Marketing News</span></li><li><a class="t" href="https://www.mckinsey.com/capabilities/growth-marketing-and-sales/our-insights/a-customer-centric-approach-to-marketing-in-a-privacy-first-world">A customer-centric approach to marketing in a privacy-first world</a><span class="m">McKinsey</span></li></ul></div>
+            <div class="rg"><h5>Case study</h5><ul class="rl"><li><a class="t" href="https://www.theverge.com/2018/4/10/17165130/facebook-cambridge-analytica-scandal">The Facebook and Cambridge Analytica scandal, explained</a><span class="m"><b>Cambridge Analytica</b> · The Verge, 2018</span></li></ul></div>
+        </div>
+      </div>
+    </section>
+    <div class="books">
+      <h3>The books behind the course</h3>
+      <ul>
+        <li><em>Social Media Marketing</em><span>Tuten &amp; Solomon (2017), Sage; or Tuten (2020)</span></li>
+        <li><em>Digital Marketing Analytics: Making Sense of Consumer Data in a Digital World</em><span>Hemann &amp; Burbary (2013), Pearson</span></li>
+        <li><em>Mining the Social Web</em><span>Russell (2013)</span></li>
+        <li><em>Python for Social Media Analytics</em><span class="links"><a href="https://linc.nus.edu.sg/record=b3808143">NUS Library</a><a href="https://nlb.overdrive.com/media/3392891">NLB</a><a href="https://www.udemy.com/course/python-for-social-media-analytics/">Udemy</a><a href="https://github.com/PacktPublishing/Python-Social-Media-Analytics/">Code on GitHub</a></span></li>
+      </ul>
+    </div>
+    <p class="note">Schedule and readings from the Fall 2025 (AY2025/26 Semester 1) syllabus. Readings may change until two weeks before each lecture, and changes are announced in class and on Canvas.</p>
+  </div>
+</section>
+
+<section class="band navy flip" id="assessment">
+  <div class="wrap">
+    <div class="shead"><span class="kicker">Assessment</span><div>
+      <h2>100% continuous assessment. No final exam.</h2>
+      <p class="lede">Your grade comes from what you build and say across the six weeks, with the team project carrying the most weight.</p>
+    </div></div>
+    <div class="bar" aria-hidden="true">
+      <div class="seg" style="flex:15"><span style="flex:5;background:var(--w7);opacity:.6"></span><span style="flex:10;background:var(--w7)"></span></div>
+      <div class="seg" style="flex:15"><span style="flex:1;background:var(--w8)"></span></div>
+      <div class="seg" style="flex:30"><span style="flex:1;background:var(--w11)"></span></div>
+      <div class="seg" style="flex:40"><span style="flex:10;background:var(--w10);opacity:.7"></span><span style="flex:25;background:var(--w10)"></span><span style="flex:5;background:var(--w10);opacity:.5"></span></div>
+    </div>
+    <div class="alist">
+      <div style="--c:var(--w7)"><div class="pct">15%</div><h3>Class participation</h3><p>Attendance 5% and contribution to discussion 10%.</p></div>
+      <div style="--c:var(--w8)"><div class="pct">15%</div><h3>Case study presentation</h3><p>Your team presents a brand case and leads up to 30 minutes of discussion in a week you choose.</p></div>
+      <div style="--c:var(--w11)"><div class="pct">30%</div><h3>Individual assignment</h3><p>A complete social media analytics pipeline in Python, from collection to findings.</p></div>
+      <div style="--c:var(--w10)"><div class="pct">40%</div><h3>Group project</h3><p>Final presentation 10%, final report 25%, peer evaluation 5%.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="fit">
+  <div class="wrap">
+    <div class="shead"><span class="kicker">Who it's for</span><div>
+      <h2>Built for people who ask questions of data</h2>
+    </div></div>
+    <div class="two">
+      <div>
+        <p class="lede" style="margin-top:0">Anyone who wants to answer communication questions with platform data, whether you're heading for a newsroom, a marketing team, a polling unit or a PhD.</p>
+        <ul class="ticks">
+          <li><span>Starts from Python basics in Google Colab, so you build up from your first script.</span></li>
+          <li><span>Real brands every week, presented and debated by your classmates.</span></li>
+          <li><span>You leave with a GitHub Pages portfolio, a working Python pipeline and a team project.</span></li>
+        </ul>
+      </div>
+      <div class="panelbox">
+        <h3>About 10 hours a week</h3>
+        <div class="load" aria-hidden="true"><span style="flex:7"></span><span style="flex:3"></span></div>
+        <dl class="loadl">
+          <div><dt>7 h</dt><dd>On Saturday: lecture, case studies, workshop and project lab.</dd></div>
+          <div><dt>3 h</dt><dd>On your own: <a href="#schedule">readings</a>, coding practice and team coordination.</dd></div>
+        </dl>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band sunk" id="feedback">
+  <div class="wrap">
+    <div class="shead"><span class="kicker">Student feedback</span><div>
+      <h2>What students said</h2>
+      <p class="lede">Many students were new to Python and found the course demanding. Here is some of what they valued, and what they asked for.</p>
+    </div></div>
+    <div class="quotes">
+      <figure class="quote"><figcaption>Curiosity</figcaption><blockquote>“Sparked my curiosity to explore python coding and other AI tools to support data analysis”</blockquote></figure>
+      <figure class="quote"><figcaption>Hands-on</figcaption><blockquote>“The application of python to social media analytics, i.e. hands on and not just theory based.”</blockquote></figure>
+      <figure class="quote"><figcaption>A real skill</figcaption><blockquote>“Coding was fun but difficult, its a real life skill that everyone is learning now”</blockquote></figure>
+      <figure class="quote"><figcaption>Challenge and support</figcaption><blockquote>“Its tough but with support and access to online resources, its manageable.”</blockquote></figure>
+      <figure class="quote"><figcaption>Guidance</figcaption><blockquote>“Very knowledgeable about coding, able to guide students through. Flexible, able to adapt curriculum to students needs.”</blockquote></figure>
+      <figure class="quote"><figcaption>Listening</figcaption><blockquote>“He’s patient and happy to hear feedback from students every lesson.”</blockquote></figure>
+    </div>
+    <div class="changes">
+      <h3>What they asked for, and what changed</h3>
+      <p>After Fall 2025, the materials were rebuilt as a 13-week course book.</p>
+      <dl>
+        <div><dt>A gentler start</dt><dd>An onboarding week with a setup check and a starter notebook, before the first class.</dd></div>
+        <div><dt>More time to practise</dt><dd>The same skills spread over 13 weeks instead of six Saturdays, with lab sheets for the main methods.</dd></div>
+        <div><dt>Clearer instructions</dt><dd>Assessment briefs, rubrics and templates in one place, with any change announced and logged.</dd></div>
+      </dl>
+    </div>
+    <p class="note">Selected comments from the NUS course and teacher evaluation reports, AY2025/26 Semester 1. 24 of 45 students responded (53%). Comments are anonymous and quoted as written, some in part.</p>
+  </div>
+</section>
+
+<section class="band navy" id="contact">
+  <div class="wrap contact">
+    <div><span class="kicker">Contact</span>
+    <h2>Curious what your data could say? Come find out.</h2></div>
+    <div>
+      <p class="who"><b>Dr. Zhicong Chen</b>Instructor. Office hours by appointment.</p>
+      <div class="cta">
+        <a class="btn solid" href="mailto:zcchen@nus.edu.sg?subject=NMC5342%20enquiry">Email zcchen@nus.edu.sg</a>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="navy band" style="padding-block:28px">
+  <div class="wrap">
+    <span>NMC5342 Introduction to Applied Social Media Analytics, National University of Singapore, Fall 2025</span>
+    <span>Course materials licensed <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a></span>
+  </div>
+</footer>
+
+<script>
+{
+const WEEKS=[
+  {w:7,name:'Python',c:'var(--w7)',items:['Python','Google Colab','GitHub Pages','Tweet parsing']},
+  {w:8,name:'Collect',c:'var(--w8)',items:['requests','BeautifulSoup','Selenium','PRAW','YouTube API','JSON','Starbucks','Coca-Cola']},
+  {w:9,name:'Text mining',c:'var(--w9)',items:['Tokenising','Lemmas','N-grams','tf-idf','#MeToo frames',"Wendy's",'Uber']},
+  {w:10,name:'Listening',c:'var(--w10)',items:['TextBlob','Sentiment','LDA topics','Gensim','Netflix','Twitter']},
+  {w:11,name:'Networks',c:'var(--w11)',items:['networkx','Gephi','Centrality','Louvain','SWOT','Mercedes-Benz','Nike']},
+  {w:12,name:'Strategy',c:'var(--w12)',items:['Research plan','Privacy','Cambridge Analytica','Final pitch']}
+];
+const CROSS=[['Python','requests'],['Python','PRAW'],['Python','TextBlob'],['Python','networkx'],['Python','Gensim'],['JSON','Tokenising'],['Tweet parsing','Tokenising'],['tf-idf','LDA topics'],['Twitter','Centrality'],['Sentiment','Research plan'],['SWOT','Research plan'],['YouTube API','Sentiment'],['Privacy','PRAW']];
+let seed=20251;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+const nodes=[],links=[],byName={};
+WEEKS.forEach((wk,i)=>{
+  const a=-Math.PI/2+i*Math.PI/3,ax=.5+.31*Math.cos(a),ay=.5+.31*Math.sin(a);
+  const hub={id:'h'+wk.w,label:'Week '+wk.w,sub:wk.name,w:wk.w,c:wk.c,r:15,kind:'hub',ax,ay,x:ax,y:ay};
+  nodes.push(hub);
+  wk.items.forEach(t=>{
+    const n={id:t,label:t,w:wk.w,c:wk.c,r:t==='Python'?11:6.5,kind:'item',ax,ay,x:ax+(rnd()-.5)*.15,y:ay+(rnd()-.5)*.15};
+    nodes.push(n);byName[t]=n;links.push({s:hub,t:n,L:.16,k:.6,w:wk.w});
+    const leaves=1+Math.floor(rnd()*3);
+    for(let j=0;j<leaves;j++){const l={id:t+j,w:wk.w,c:wk.c,r:2.6,kind:'leaf',ax,ay,x:n.x+(rnd()-.5)*.05,y:n.y+(rnd()-.5)*.05};nodes.push(l);links.push({s:n,t:l,L:.035,k:.8,w:wk.w})}
+  });
+});
+CROSS.forEach(([a,b])=>{if(byName[a]&&byName[b])links.push({s:byName[a],t:byName[b],L:.3,k:.04,w:0})});
+/* force layout, computed once */
+for(let it=0;it<320;it++){
+  const alpha=1-it/320;
+  nodes.forEach(n=>{n.dx=(n.ax-n.x)*.06;n.dy=(n.ay-n.y)*.06});
+  for(let i=0;i<nodes.length;i++)for(let j=i+1;j<nodes.length;j++){
+    const p=nodes[i],q=nodes[j];let dx=p.x-q.x,dy=p.y-q.y,d2=dx*dx+dy*dy;if(d2>.04)continue;if(d2<1e-6){dx=rnd()*.01;dy=rnd()*.01;d2=1e-4}
+    const f=.000012*(p.kind==='leaf'?1:3)*(q.kind==='leaf'?1:3)/d2;p.dx+=dx*f;p.dy+=dy*f;q.dx-=dx*f;q.dy-=dy*f;
+  }
+  links.forEach(l=>{const dx=l.t.x-l.s.x,dy=l.t.y-l.s.y,d=Math.sqrt(dx*dx+dy*dy)||.001,f=(d-l.L)/d*l.k*.5;l.s.dx+=dx*f;l.s.dy+=dy*f;l.t.dx-=dx*f;l.t.dy-=dy*f});
+  nodes.forEach(n=>{const m=.02*alpha+.001,len=Math.hypot(n.dx,n.dy);const s=len>m?m/len:1;n.x+=n.dx*s;n.y+=n.dy*s});
+}
+let xs=nodes.map(n=>n.x),ys=nodes.map(n=>n.y);const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+nodes.forEach(n=>{n.nx=(n.x-x0)/(x1-x0);n.ny=(n.y-y0)/(y1-y0)});
+
+const box=document.getElementById('net'),chips=document.getElementById('chips');
+let active=11,auto=true;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function draw(){
+  const W=box.clientWidth,H=box.clientHeight;if(!W||!H)return;
+  const narrow=W<520,mx=narrow?24:Math.max(64,Math.min(110,W*.12)),my=narrow?28:40;
+  const P=n=>[mx+n.nx*(W-2*mx),my+n.ny*(H-2*my)];
+  let e='',c='',t='';
+  links.forEach(l=>{const[a,b]=P(l.s),[p,q]=P(l.t);e+=`<line class="e" data-w="${l.w}" x1="${a.toFixed(1)}" y1="${b.toFixed(1)}" x2="${p.toFixed(1)}" y2="${q.toFixed(1)}" style="stroke:${l.w?l.s.c:'var(--onnavy)'}" stroke-opacity="${l.w?.45:.22}" stroke-width="${l.w?1.2:1}" ${l.w?'':'stroke-dasharray="3 4"'}/>`});
+  const hubs={};nodes.forEach(n=>{if(n.kind==='hub')hubs[n.w]={n,p:P(n),sx:0,labs:[]}});
+  nodes.forEach(n=>{if(n.kind!=='item')return;const h=hubs[n.w],[x,y]=P(n);h.sx+=x-h.p[0];
+    const tw=n.label.length*7.6+n.r+8;let right=x>=h.p[0];if(right&&x+tw>W)right=false;else if(!right&&x-tw<0)right=true;h.labs.push({n,x:right?x+n.r+5:x-n.r-5,y:y+4.5,right})});
+  nodes.forEach(n=>{let[x,y]=P(n);
+    c+=`<circle class="n" data-w="${n.w}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${n.r}" style="fill:${n.c}${n.kind==='hub'?';stroke:var(--onnavy);stroke-width:3':''}">${n.label?`<title>${esc(n.label)}${n.kind==='hub'?': '+esc(n.sub):''}</title>`:''}</circle>`;
+    if(n.kind==='hub'){const right=x+130>W?false:x-130<0?true:hubs[n.w].sx<0;let ax=right?x+22:x-22,an=right?'start':'end',hc='';
+      if(narrow){ax=Math.min(W-50,Math.max(50,x));an='middle';hc=`class="lab" data-w="${n.w}"`;y-=37}
+      t+=`<g ${hc}><text x="${ax.toFixed(1)}" y="${(y-2).toFixed(1)}" text-anchor="${an}" class="tx" font-weight="700" font-size="17">${n.label}</text><text x="${ax.toFixed(1)}" y="${(y+15).toFixed(1)}" text-anchor="${an}" class="tx2" font-weight="700" font-size="14">${esc(n.sub)}</text></g>`}
+  });
+  Object.values(hubs).forEach(h=>[true,false].forEach(side=>{
+    const L=h.labs.filter(l=>l.right===side).sort((a,b)=>a.y-b.y);
+    for(let i=1;i<L.length;i++)if(L[i].y-L[i-1].y<17)L[i].y=L[i-1].y+17;
+    const over=L.length?L[L.length-1].y-(H-6):0;if(over>0)L.forEach(l=>l.y-=over);
+    L.forEach(l=>{t+=`<text class="lab tx" data-w="${l.n.w}" x="${l.x.toFixed(1)}" y="${l.y.toFixed(1)}" text-anchor="${side?'start':'end'}" font-size="14" font-weight="500">${esc(l.n.label)}</text>`});
+  }));
+  box.innerHTML=`<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><g>${e}</g><g>${c}</g><g>${t}</g></svg>`;
+  apply();
+}
+function apply(){
+  box.querySelectorAll('.e,.n').forEach(el=>el.classList.toggle('dim',!!active&&+el.dataset.w!==active));
+  box.querySelectorAll('.lab').forEach(el=>el.classList.toggle('show',+el.dataset.w===active));
+  chips.querySelectorAll('.chip').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.w===active));
+}
+chips.innerHTML=WEEKS.map(wk=>`<button class="chip" type="button" id="chip-${wk.w}" data-w="${wk.w}" style="--c:${wk.c}" aria-pressed="false"><i></i>Week ${wk.w}: ${esc(wk.name)}</button>`).join('')+`<button class="chip" type="button" id="chip-all" data-w="0" aria-pressed="false">All weeks</button>`;
+chips.addEventListener('click',ev=>{const b=ev.target.closest('.chip');if(!b)return;auto=false;active=+b.dataset.w;apply()});
+box.addEventListener('pointerenter',()=>{auto=false});
+const ro=new ResizeObserver(draw);ro.observe(box);
+const still=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+if(!still){const order=WEEKS.map(w=>w.w);setInterval(()=>{if(!auto||document.hidden)return;active=order[(order.indexOf(active)+1)%order.length];apply()},3200)}
+}
+</script>
+<script>
+{
+const tabs=[...document.querySelectorAll('.wtab')];
+function pick(tab,focus){
+  tabs.forEach(t=>{const on=t===tab;t.setAttribute('aria-selected',on);t.tabIndex=on?0:-1;document.getElementById(t.getAttribute('aria-controls')).hidden=!on});
+  if(focus)tab.focus();
+}
+tabs.forEach((t,i)=>{
+  t.addEventListener('click',()=>pick(t));
+  t.addEventListener('keydown',e=>{const d={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];
+    if(d){e.preventDefault();pick(tabs[(i+d+tabs.length)%tabs.length],true)}
+    else if(e.key==='Home'){e.preventDefault();pick(tabs[0],true)}else if(e.key==='End'){e.preventDefault();pick(tabs[tabs.length-1],true)}});
+});
+function fromHash(){const t=tabs.find(t=>'#'+t.getAttribute('aria-controls')===location.hash);if(t){pick(t);document.getElementById('schedule').scrollIntoView()}}
+pick(tabs[0]);fromHash();addEventListener('hashchange',fromHash);
+}
+</script>
+<script>
+{
+const root=document.documentElement,btn=document.querySelector('.theme-toggle'),mq=matchMedia('(prefers-color-scheme: dark)');
+const current=()=>root.dataset.theme||(mq.matches?'dark':'light');
+const label=()=>btn.setAttribute('aria-label',current()==='dark'?'Switch to light theme':'Switch to dark theme');
+btn.addEventListener('click',()=>{const next=current()==='dark'?'light':'dark';root.dataset.theme=next;try{localStorage.setItem('theme',next)}catch(e){}label()});
+mq.addEventListener('change',label);label();
+}
+</script>
+</body>
+</html>
